@@ -2,7 +2,7 @@
 
 [Quick start](../README.md#quick-start) · [Market coverage](../README.md#marketplace-coverage) · [Edge extension](#share-a-tab-with-the-optional-edge-extension) · [MCP](#connect-an-mcp-client) · [Troubleshooting](#storage-access-and-troubleshooting)
 
-Run `.\ibro.cmd --help` in the checkout for CLI usage. Use the same `--profile` for each command that needs to see the same collection.
+This guide covers ibro 0.5. Run `.\ibro.cmd --help` in the checkout for CLI usage. Use the same `--profile` for each command that needs to see the same collection.
 
 ## Gather real offers
 
@@ -10,7 +10,7 @@ Run `.\ibro.cmd --help` in the checkout for CLI usage. Use the same `--profile` 
 | --- | --- | --- |
 | Already selected in ordinary Edge | `open_search` or `open_card` | Reads the visible window's accessibility tree. You control the tab, scrolling and filters. |
 | In a dedicated ibro profile | `search`, `product` or `compare` | Starts Edge on demand and navigates to the requested pages. |
-| A tab you want to share explicitly | Optional Edge extension | Preview the page, then save a JSON snapshot or screenshot to import. |
+| A tab you want to share explicitly | Optional Edge extension | Preview the page, send offers directly to a collection or save a JSON snapshot or screenshot. |
 
 ### Read an existing tab
 
@@ -45,6 +45,23 @@ Start `.\ibro.cmd --profile shopping session` and paste requests one line at a t
 
 `monitor` compares the observations already in the profile. Supply a previous response's UTC `checkedAt` as `since` to see subsequent changes. A brief response contains up to five offers and five changes. Check `truncated` and use `history` for more detail. For an ongoing local view, run `.\ibro.cmd --profile shopping watch "Pi 4" 60` and use Ctrl+C to stop. Fresh prices require another capture.
 
+### Compare several models
+
+After collecting offers, review recent captures for the collection and compare several queries in one report. Quote each model name separately.
+
+```powershell
+.\ibro.cmd --profile shopping captures "TV Moscow"
+.\ibro.cmd --profile shopping research "TV Moscow" "X96 Mini" "X96 Air" "Tanix TX3 Mini" "Xiaomi Mi TV Stick" "Xiaomi Mi Box S"
+```
+
+Open the HTML file at `data.report`. Each query ranks offers across the whole collection. The report groups results by query, shows market counts and explains exclusions. Search coverage uses the last 500 batches in this collection and matches the exact query ignoring case. A missing capture means the search is unverified. Unpriced matches count towards coverage and stay out of the top offers. Missing delivery costs leave the total incomplete. Check regular, card and promotional prices separately.
+
+For shared filters and reusable comparisons, send a session request or pass the same arguments to `ibro_research` without `action`. The limit applies per query. Set `save` to store the filters under the names returned in `results[].saved` for later use with `monitor`.
+
+```jsonl
+{"action":"research","collection":"TV Moscow","queries":["X96 Mini","Mi Box S"],"criteria":{"currency":"RUB","city":"Москва"},"limit":3,"report":true,"save":true}
+```
+
 ### Compare supplied Amazon and eBay offers
 
 Start `.\ibro.cmd --profile practice session` in PowerShell. Paste each line separately. The following offers are fictional. The comparison runs locally and does not open their links.
@@ -69,6 +86,26 @@ Look for 85 USD followed by 87 USD in `data.items`. The HTML file path is in `da
 ```
 
 Omit the collection to inspect the snapshot. An MCP client can also read a shared PNG as an image. Exports are read from Downloads, or from the local folder specified by `IBRO_INBOX`. Review text, images and URLs for private details before passing them to an agent.
+
+### Send offers directly to a collection
+
+Load the unpacked extension as above. Copy its ID from `edge://extensions`. From the extracted ZIP or source checkout, use PowerShell 7 to register the local native messaging host. Replace `ID` with the extension ID.
+
+```powershell
+pwsh -File ./scripts/native.ps1 -ExtensionId ID -Profile shopping -Collection 'TV Moscow'
+```
+
+When upgrading, reload the unpacked extension at `edge://extensions`. If the folder or extension ID changes, uninstall the old host registration before registering the new one. Open an Ozon or Avito search in Edge. Review the destination profile and collection before sharing.
+
+- **Send once** stores the previewed offers (up to 40) in the profile's local SQLite library.
+- **Share tab for 15 min** lets the extension read newly loaded cards as you scroll. The session follows active search pages in that tab on the same origin. Avito searches use the `q` parameter and Ozon searches use `text`. You control navigation and scrolling. Each scan processes up to 800 loaded offers in batches of 40. A ! badge indicates that sharing stopped after a check or an error.
+- **Stop sharing** ends the session early. Sharing also stops on access denial or expiry. If verification appears, handle it yourself in Edge.
+
+Use [captures and research](#compare-several-models) in the registered profile. To remove the native host registration, run
+
+```powershell
+pwsh -File ./scripts/native.ps1 -Uninstall
+```
 
 ## Connect an MCP client
 
@@ -101,7 +138,7 @@ For a **source checkout** with Node.js on PATH, use
 ```
 
 <details>
-<summary>All 17 MCP tools and their arguments</summary>
+<summary>All 19 MCP tools and their arguments</summary>
 
 The session action is the tool name without `ibro_`. Square brackets mark optional arguments. The five browser readers marked † also accept `collection`.
 
@@ -120,6 +157,8 @@ The session action is the tool name without `ibro_`. Square brackets mark option
 | `ibro_shared` | `file`, [`collection`] | Reads an export or imports its offers |
 | `ibro_collect` | `collection`, `items` (1–100) | Stores supplied marketplace observations |
 | `ibro_collections` | None | Lists collections and saved comparisons |
+| `ibro_captures` | `collection`, [`limit`] | Recent captures for a collection |
+| `ibro_research` | `collection`, `queries`, [`criteria`], [`limit`], [`report`], [`save`] | Per-query rankings, coverage and exclusions, with optional HTML and saved comparisons |
 | `ibro_shortlist` | `collection`, [`criteria`], [`report`] | Ranked offers and optional HTML report |
 | `ibro_history` | `collection`, [`url`], [`limit` 1–100] | Recent observations, newest first |
 | `ibro_save_search` | `name`, `collection`, `criteria` | Saves or replaces a named comparison |
@@ -135,7 +174,7 @@ Each row in the HTML report links the listing title to the offer. **Known total*
 
 - Check the selected variant, condition, seller, city and delivery terms. A listing price may require a payment card or promotion. A city-filtered search can include offers from elsewhere.
 - Record known delivery and extra charges. A bundle credit can improve rank while the cash outlay stays the same. Check warnings for missing costs. Use an explicit currency for budgets.
-- Shortlists use text matching and specific rules for Raspberry Pi models. Criteria include `query`, `minRamGb`, `maxPrice`, `currency`, `city`, `allowDelivery`, `condition` and `limit`. Use `includeAccessories`, `includeDefective` or `includeConditional` to broaden results.
+- Shortlists use text matching and specific rules for Raspberry Pi and TV box models. Criteria include `query`, `minRamGb`, `maxPrice`, `currency`, `city`, `allowDelivery`, `condition` and `limit`. Use `includeAccessories`, `includeDefective` or `includeConditional` to broaden results.
 - The library keeps up to 10,000 current offers per collection. New observations can update an offer, and older exports can be marked stale. An offer missing from a later page has no confirmed change of availability.
 
 ## Storage, access and troubleshooting

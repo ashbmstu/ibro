@@ -115,7 +115,7 @@ function evaluate(source, criteria, query, requestedModel, requestedSizes, reque
   const remoteListing = tv && remoteOnly(text)
   const requestedRemote = tv && remoteOnly(query)
   let kind = !model && accessory.test(query) ? 'product' : kindOf(text, variant, model)
-  if (remoteListing) kind = 'accessory'
+  if (remoteListing || (tv && /(?:провод питания|блок питания|адаптер|кабел[ья]|зарядка|чехол|держатель|крепление|power supply|adapter|cable).{0,70}(?:для|for)\s/.test(title))) kind = 'accessory'
   const itemCondition = conditionOf(normal(source.condition)) ?? conditionOf(title)
   const specs = Object.entries(source.specifications ?? {}).filter(([key]) => /^(?:ram|озу|оперативн|объем оперативн)/i.test(normal(key)))
   const sizes = memory(variant)

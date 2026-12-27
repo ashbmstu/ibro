@@ -7,7 +7,7 @@ const status = document.querySelector('[role=status]');
 const preview = document.querySelector('section');
 const include = document.querySelector('#include');
 const labels = {
-  priceCondition: 'Payment', condition: 'Condition', seller: 'Seller', rating: 'Rating',
+  regularPrice: 'Regular', cardPrice: 'Card', promoPrice: 'Promotion', district: 'District', priceCondition: 'Payment', condition: 'Condition', seller: 'Seller', rating: 'Rating',
   reviews: 'Reviews', location: 'Location', delivery: 'Delivery', variant: 'Variant', sku: 'SKU'
 };
 
@@ -66,6 +66,7 @@ async function initialise() {
   const initial = await capture(false);
   let page = initial;
   show(page);
+  if (chrome.runtime?.sendNativeMessage && ["ozon", "avito"].includes(page.market)) connect(tab, page);
   if (!page.market && !page.text) {
     include.parentElement.hidden = false;
     include.onchange = async () => {
@@ -114,3 +115,49 @@ async function initialise() {
 initialise().catch(() => {
   status.textContent = 'This page is unavailable. Open a public HTTPS page and try again.';
 });
+
+async function connect(tab, page) {
+  const note = document.querySelector('#destination');
+  const toggle = document.querySelector('#session');
+  const once = document.querySelector('#once');
+  document.querySelector('aside').hidden = false;
+  const request = action => chrome.runtime.sendMessage({ action, tabId: tab.id, url: tab.url });
+  const native = action => chrome.runtime.sendNativeMessage('org.ibro.capture', action);
+  try {
+    const state = await request(page.blocked ? 'stop' : 'state');
+    if (page.blocked) {
+      note.textContent = 'Access check. Sharing stopped.';
+      return;
+    }
+    const host = await native({ action: 'status' });
+    if (!host?.ok || !state?.ok) throw new Error();
+    const destination = host.data.profile + ' / ' + host.data.collection;
+    note.textContent = destination + ' · ' + (page.query || 'Product') +
+      ' · ' + page.items.length + ' in preview. Tab sharing saves loaded offers, searches and filters on this site.';
+    toggle.hidden = !state.search && !state.until;
+    function display(until) {
+      toggle.textContent = until ? 'Stop sharing' : 'Share tab for 15 min';
+      once.hidden = !!until || !page.items.length;
+      toggle.onclick = async () => {
+        toggle.disabled = true;
+        const result = await request(until ? 'stop' : 'start').catch(() => null);
+        if (!result?.ok || (!until && !result.until)) note.textContent = 'Reopen ibro after the search loads.';
+        else {
+          note.textContent = result.until ? 'Sharing with ' + destination + ' until ' +
+            new Date(result.until).toLocaleTimeString() : 'Sharing stopped.';
+          display(result.until);
+        }
+        toggle.disabled = false;
+      };
+    }
+    display(state.until);
+    once.onclick = async () => {
+      once.disabled = true;
+      const result = await native({ action: 'capture', page }).catch(() => null);
+      note.textContent = result?.ok ? result.data.received + ' offers sent to ' + destination :
+        'Could not save offers. Check the native host.';
+    };
+  } catch {
+    note.textContent = 'Local host unavailable. Set up native.ps1 with extension ID ' + chrome.runtime.id;
+  }
+}

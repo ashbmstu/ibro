@@ -12,7 +12,7 @@ $source = Join-Path $stage 'source.tar'
 $node = (Get-Command node.exe -CommandType Application | Select-Object -First 1).Source
 $npm = (Get-Command npm.cmd -CommandType Application | Select-Object -First 1).Source
 $files = 'LICENSE', 'README.md', 'AGENTS.md', 'SECURITY.md', 'CONTRIBUTING.md', 'CODE_OF_CONDUCT.md', 'docs', 'extension', 'src',
-    'scripts/demo.mjs', 'package.json', 'package-lock.json'
+    'scripts/demo.mjs', 'scripts/native.ps1', 'package.json', 'package-lock.json'
 
 New-Item -ItemType Directory -Path $bundle -Force | Out-Null
 try {
@@ -56,6 +56,8 @@ Node.js and dependencies are included. Skip the source setup in README.md.
 
 The demo prints the path to a local HTML comparison. It uses fictional prices.
 Browser searches require Microsoft Edge. Use only sites you may access.
+
+For optional Ozon and Avito tab sharing, see docs/guide.md and scripts/native.ps1.
 
 For MCP, use the absolute path of this folder's node.exe as the command
 and the absolute path to src/mcp.mjs as the first argument.

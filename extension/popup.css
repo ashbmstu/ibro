@@ -47,3 +47,7 @@ button:hover { background: #004239; }
 #png { margin-top: 6px; background: transparent; color: #096459; }
 #png:hover { background: #e4eeea; }
 button:disabled { opacity: .5; cursor: default; }
+aside p { font-size: 12px; }
+aside button { margin-top: 4px; }
+#once { background: #36546b; }
+aside:not([hidden]) + main section { max-height: 128px; }

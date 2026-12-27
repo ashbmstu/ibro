@@ -46,7 +46,8 @@ try {
     $env:NODE_PATH = $null
     $env:LOCALAPPDATA = Join-Path $scratch 'Local AppData'
     $node = Join-Path $root 'node.exe'
-    foreach ($file in 'node.exe', 'LICENSE.node', 'START-HERE.txt', 'ibro.cmd', 'demo.cmd', 'src\mcp.mjs', 'node_modules\playwright-core\package.json') {
+    foreach ($file in 'node.exe', 'LICENSE.node', 'START-HERE.txt', 'ibro.cmd', 'demo.cmd', 'src\mcp.mjs', 'node_modules\playwright-core\package.json',
+        'scripts\native.ps1', 'extension\session.mjs', 'src\native.mjs', 'src\research.mjs') {
         if (-not (Test-Path -LiteralPath (Join-Path $root $file) -PathType Leaf)) {
             throw "Missing archive file $file"
         }
@@ -85,6 +86,8 @@ try {
   }), { timeout: 15000 })
   const { tools } = await client.listTools({}, { timeout: 15000 })
   assert.ok(tools.some(tool => tool.name === 'ibro_shortlist'))
+  assert.ok(tools.some(tool => tool.name === 'ibro_captures'))
+  assert.ok(tools.some(tool => tool.name === 'ibro_research'))
   console.log('Passed MCP tools/list')
 } finally {
   await client.close()

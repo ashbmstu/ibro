@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
   "name": "ibro",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Preview and save the selected page for ibro.",
-  "permissions": ["activeTab", "scripting"],
+  "permissions": ["activeTab", "scripting", "storage", "nativeMessaging"],
+  "background": { "service_worker": "session.mjs", "type": "module" },
   "action": {
     "default_title": "Share with ibro",
     "default_popup": "popup.html"

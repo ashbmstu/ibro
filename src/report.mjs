@@ -18,6 +18,9 @@ const style = `
   th.money { width: 10% }
   th.total { width: 12% }
   tbody tr:hover { background: #f0f7f4 }
+  tbody th[scope="rowgroup"] { background: #eaf3f0; width: auto }
+  tbody th p { font-weight: 400 }
+  .group th { grid-column: 1 / -1 }
   .money { text-align: right }
   .total { color: #00594f; font-weight: 700 }
   td.total { font-size: 1.1rem; line-height: 1.28 }
@@ -76,7 +79,7 @@ function observation(item) {
 }
 
 function details(item) {
-  const info = [item.location, item.itemCondition ?? item.condition, item.variant,
+  const info = [item.location, item.district, item.itemCondition ?? item.condition, item.variant,
     item.selectionKey !== item.variant && item.selectionKey].filter(Boolean)
   const costs = []
   if (item.extraCost !== undefined) costs.push('Other costs ' + amount(item.extraCost, item.currency))
@@ -100,23 +103,45 @@ function evidence(values, warning = false) {
   return `<ul aria-label="${warning ? 'Warnings' : 'Listing details'}"${warning ? ' class="warning"' : ''}>${entries}</ul>`
 }
 
-function listing(item) {
+function listing(item, query) {
   const market = Object.hasOwn(markets, item.market) ? markets[item.market] : item.market
   const budget = Object.hasOwn(budgetLabels, item.budget) ? budgetLabels[item.budget] : ''
   const warnings = (item.warnings ?? []).filter(value => value !== budget)
-  const cost = (label, value, total = false) =>
-    `<td class="money${total ? ' total' : ''}"><span class="mobile" aria-hidden="true">${label}</span>${amount(value, item.currency)}</td>`
+  const cost = (label, value, total = false, extra = '') =>
+    `<td class="money${total ? ' total' : ''}"><span class="mobile" aria-hidden="true">${label}</span>${amount(value, item.currency)}${extra}</td>`
+  const prices = [['Regular', item.regularPrice], ['Card', item.cardPrice], ['Promo', item.promoPrice]]
+    .filter(([, value]) => Number.isFinite(value))
+    .map(([label, value]) => `<p class="meta">${label} ${amount(value, item.currency)}</p>`).join('')
+  const info = [item.location, item.district, item.condition, item.variant,
+    item.searchQuery !== query && item.searchQuery].filter(Boolean)
+  const description = query ? `<p class="meta">${info.map(escape).join(' · ')}</p>${observation(item)}` : details(item)
   return `<tr>
     <td class="market"><strong>${escape(market || 'Marketplace')}</strong>${item.seller ? `<p class="meta">${escape(item.seller)}</p>` : ''}</td>
-    <td>${link(item)}${details(item)}</td>
-    ${cost('Price', item.price)}
+    <td>${link(item)}${description}</td>
+    ${cost('Price', item.price, false, prices)}
     ${cost('Delivery', item.deliveryCost)}
-    ${cost('Known total', item.knownCost, true)}
+    ${cost('Known total', item.knownCost, true, query && item.extraCost != null
+      ? `<p class="meta">Other costs ${amount(item.extraCost, item.currency)}</p>` : '')}
     <td class="status">${budget ? `<p class="budget${item.budget === 'within' ? '' : ' warning'}">${budget}</p>` : ''}${evidence(warnings, true)}</td>
   </tr>`
 }
 
-export function renderReport({ collection, criteria = {}, items = [], excluded = [], summary = {} }) {
+function group({ query, markets: counts, exclusions, offers, matched, missingPrices, excluded, coverage: evidence }) {
+  const coverage = Object.entries(counts).map(([market, values]) =>
+    `${escape(markets[market] ?? market)} ${values.matched} matched, ${values.excluded} excluded, ${values.missingPrices} unpriced, ${values.missingDelivery} with unknown delivery cost`)
+  const reasons = Object.entries(exclusions).map(([reason, count]) => `${escape(reason)} (${count})`)
+  const checks = Object.entries(evidence ?? {}).map(([market, capture]) =>
+    escape(markets[market] ?? market) + (capture ? ' · ' + escape(capture.timestamp) +
+      (capture.hasMore ? ' · partial' : '') : ' · no recent search capture'))
+  return `<tbody><tr class="group"><th scope="rowgroup" colspan="6">
+    ${escape(query)} · ${offers.length} shown · ${matched} matched · ${missingPrices} without prices · ${excluded} excluded
+    <p class="meta">${coverage.join(' · ')}</p>
+    ${checks.length ? `<p class="meta">${checks.join(' · ')}</p>` : ''}
+    ${reasons.length ? `<p class="meta">${reasons.join(' · ')}</p>` : ''}
+  </th></tr>${offers.map(item => listing(item, query)).join('')}</tbody>`
+}
+
+export function renderReport({ collection, criteria = {}, items = [], excluded = [], summary = {}, results }) {
   const heading = collection?.name || collection || criteria.query || 'Shopping shortlist'
   const filters = [
     criteria.query && criteria.query !== heading && escape(criteria.query),
@@ -144,9 +169,10 @@ export function renderReport({ collection, criteria = {}, items = [], excluded =
   <header>
     <h1>${escape(heading)}</h1>
     ${filters.length ? `<p class="filters">${filters.join(' · ')}</p>` : ''}
-    <p class="summary">${items.length} shown · ${escape(matches)} matched · ${excluded.length} excluded</p>
+    <p class="summary">${results ? results.length + ' queries' :
+      `${items.length} shown · ${escape(matches)} matched · ${excluded.length} excluded`}</p>
   </header>
-  ${items.length ? `<table aria-label="Shopping comparison">
+  ${results?.length || items.length ? `<table aria-label="Shopping comparison">
     <thead><tr>
       <th scope="col">Market / seller</th>
       <th scope="col">Listing</th>
@@ -155,7 +181,7 @@ export function renderReport({ collection, criteria = {}, items = [], excluded =
       <th scope="col" class="money total">Known total</th>
       <th scope="col">Budget / warnings</th>
     </tr></thead>
-    <tbody>${items.map(listing).join('')}</tbody>
+    ${results ? results.map(group).join('') : `<tbody>${items.map(item => listing(item)).join('')}</tbody>`}
   </table>` : '<p>No listings matched these criteria.</p>'}
   ${excluded.length ? `<details class="excluded"><summary>Excluded listings (${excluded.length})</summary><ul>${exclusions}</ul></details>` : ''}
 </main></body>

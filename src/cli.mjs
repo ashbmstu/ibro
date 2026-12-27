@@ -3,7 +3,7 @@ import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createClient, failure, parseOptions } from './contract.mjs';
 
-const usage = 'ibro [--profile NAME] [--headless] open URL | product URL | open_card [ozon|avito] SKU | open_search URL [LIMIT] | search MARKET QUERY [LIMIT] | compare URL URL ... | screenshot | downloads | read | shares | shared FILE [COLLECTION] | collections | shortlist COLLECTION | history COLLECTION | monitor NAME | watch NAME [SECONDS] | json REQUEST | session | mcp';
+const usage = 'ibro [--profile NAME] [--headless] open URL | product URL | open_card [ozon|avito] SKU | open_search URL [LIMIT] | search MARKET QUERY [LIMIT] | compare URL URL ... | screenshot | downloads | read | shares | shared FILE [COLLECTION] | collections | captures COLLECTION | research COLLECTION QUERY [QUERY ...] | shortlist COLLECTION | history COLLECTION | monitor NAME | watch NAME [SECONDS] | json REQUEST | session | mcp';
 
 function write(result) {
   process.stdout.write(JSON.stringify(result) + '\n');
@@ -15,7 +15,8 @@ function oneShot(client, action, args) {
     return client.run(method, input);
   }
   if (action === 'shared' && args.length <= 2) return client.run(action, { file: args[0], collection: args[1] });
-  if (['shortlist', 'history'].includes(action) && args.length === 1) return client.run(action, { collection: args[0] });
+  if (action === 'research' && args.length > 1) return client.run(action, { collection: args[0], queries: args.slice(1), report: true });
+  if (['shortlist', 'history', 'captures'].includes(action) && args.length === 1) return client.run(action, { collection: args[0] });
   if (action === 'monitor' && args.length === 1) return client.run(action, { name: args[0] });
   if (action === 'compare') return client.run(action, { urls: args });
   if (action === 'open_card' && args.length === 1) return client.run(action, { sku: args[0] });

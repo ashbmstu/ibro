@@ -122,6 +122,10 @@ export function openStore(directory) {
       );
       CREATE INDEX IF NOT EXISTS by_collection ON observations(collection, id);
       CREATE INDEX IF NOT EXISTS by_url ON observations(collection, url, id);
+      CREATE TABLE IF NOT EXISTS captures (
+        id INTEGER PRIMARY KEY, collection TEXT NOT NULL, data TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS by_capture ON captures(collection, id);
       CREATE TABLE IF NOT EXISTS current_items (
         collection TEXT NOT NULL,
         identity TEXT NOT NULL,
@@ -172,7 +176,7 @@ export function openStore(directory) {
     const searches = db.prepare('SELECT * FROM searches ORDER BY name');
     const search = db.prepare('SELECT * FROM searches WHERE name = ?');
 
-    function capture(collection, items, source, capturedAt) {
+    function capture(collection, items, source, capturedAt, context) {
       label(collection);
       label(source);
       const observedAt = capturedAt === undefined ? undefined : captureTime(capturedAt);
@@ -213,12 +217,21 @@ export function openStore(directory) {
         }
         if (count.get(collection).count > 10000) throw new RangeError('Collection exceeds 10,000 items.');
         result.unchanged = result.received - result.added - result.updated - result.stale;
+        if (context) {
+          const { changes, ...counts } = result;
+          db.prepare('INSERT INTO captures(collection,data) VALUES (?,?)').run(collection, serialise({ ...context, ...counts }));
+          db.prepare('DELETE FROM captures WHERE collection=? AND id < (SELECT id FROM captures WHERE collection=? ORDER BY id DESC LIMIT 1 OFFSET 499)').run(collection, collection);
+        }
         return result;
       });
     }
 
     return {
       capture,
+      captures(collection, limit) {
+        return db.prepare('SELECT data FROM captures WHERE collection=? ORDER BY id DESC LIMIT ?')
+          .all(label(collection), limit).map(row => JSON.parse(row.data));
+      },
       latest(collection, includeLastSeen = false) {
         return list.all(label(collection)).map(row => {
           const item = JSON.parse(row.data);

@@ -8,7 +8,7 @@
 
 ### Windows x64 portable
 
-[Download ibro 0.3.0 for Windows x64](https://github.com/ashbmstu/ibro/releases/download/v0.3.0/ibro-0.3.0-win-x64.zip) · [SHA-256 checksum](https://github.com/ashbmstu/ibro/releases/download/v0.3.0/ibro-0.3.0-win-x64.zip.sha256)
+[Download ibro 0.5.0 for Windows x64](https://github.com/ashbmstu/ibro/releases/download/v0.5.0/ibro-0.5.0-win-x64.zip) · [SHA-256 checksum](https://github.com/ashbmstu/ibro/releases/download/v0.5.0/ibro-0.5.0-win-x64.zip.sha256)
 
 Extract the entire ZIP into a folder you own. Open PowerShell there and run
 
@@ -17,9 +17,9 @@ Extract the entire ZIP into a folder you own. Open PowerShell there and run
 .\ibro.cmd --help
 ```
 
-The ZIP includes Node.js and the required packages. The demo prints the path to an HTML comparison. Browser actions require Microsoft Edge. For agent setup, see [portable MCP configuration](docs/guide.md#connect-an-mcp-client).
+The ZIP includes Node.js and the required packages. The demo prints the path to an HTML comparison. Browser actions require Microsoft Edge. For agent setup, see [portable MCP configuration](docs/guide.md#connect-an-mcp-client). For direct Edge sharing, follow the [local setup guide](docs/guide.md#send-offers-directly-to-a-collection).
 
-### From source
+### From source (0.5)
 
 Use Windows with [Node.js 24 or later](https://nodejs.org/en/download) and [Git](https://git-scm.com/downloads/win). Run these commands in PowerShell. If you already have a checkout, start in that folder and skip the first two commands.
 
@@ -42,8 +42,10 @@ The [offline demo](scripts/demo.mjs) saves two fictional offers in the `demo` pr
 | Read a search I have open in Edge | [Select a tab and use `open_search`](docs/guide.md#read-an-existing-tab) |
 | Search in a separate Edge profile | [Run a managed search](docs/guide.md#start-a-managed-search) |
 | Share a page or screenshot with an agent | [Install the optional Edge extension](docs/guide.md#share-a-tab-with-the-optional-edge-extension) |
+| Save offers as I scroll through Ozon or Avito searches | [Share a tab for 15 minutes](docs/guide.md#send-offers-directly-to-a-collection) |
+| Compare several models across marketplaces | [Review captures and compare queries](docs/guide.md#compare-several-models) |
 | Combine pages and track price changes | [Save a collection and monitor it](docs/guide.md#keep-offers-across-pages) |
-| Connect an AI assistant | [Configure MCP and browse all 17 tools](docs/guide.md#connect-an-mcp-client) |
+| Connect an AI assistant | [Configure MCP and browse all 19 tools](docs/guide.md#connect-an-mcp-client) |
 
 ## Marketplace coverage
 

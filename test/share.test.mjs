@@ -9,8 +9,9 @@ import { markets as engine } from '../src/markets/index.mjs';
 test('standalone extension uses the engine selectors and only temporary tab access', async () => {
   const manifest = JSON.parse(await readFile(new URL('../extension/manifest.json', import.meta.url)));
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual(manifest.permissions, ['activeTab', 'scripting']);
-  for (const key of ['background', 'host_permissions', 'optional_host_permissions', 'content_scripts']) {
+  assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'storage', 'nativeMessaging']);
+  assert.equal(manifest.background.service_worker, 'session.mjs');
+  for (const key of ['host_permissions', 'optional_host_permissions', 'content_scripts']) {
     assert.equal(manifest[key], undefined);
   }
   assert.deepEqual(markets, Object.fromEntries(Object.entries(engine).map(([id, { search, specs, ...fields }]) =>
@@ -124,7 +125,7 @@ test('the popup previews the snapshot before a click starts the local download',
     window.chrome.scripting = { executeScript: async () => [{ result: page }] };
   }, snapshot);
   await tab.goto('https://popup.invalid/popup.html');
-  await tab.waitForSelector('button:enabled');
+  await tab.waitForSelector('#share:enabled');
   assert.equal(await tab.locator('h1').textContent(), snapshot.title);
   assert.equal(await tab.locator('section').textContent(), snapshot.text);
   const [download] = await Promise.all([tab.waitForEvent('download'), tab.click('#share')]);

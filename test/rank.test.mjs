@@ -5,6 +5,13 @@ import { rank } from '../src/rank.mjs'
 const board = { market: 'avito', title: 'Raspberry Pi 4 Model B 4GB', price: 5000, currency: 'RUB' }
 const criteria = { query: 'Raspberry Pi 4B', minRamGb: 4 }
 
+test('separates TV box power leads from boxes supplied with a lead', () => {
+  const titles = ['Провод питания (адаптер) для X96mini', 'X96 Mini с блоком питания']
+  const result = rank(titles.map(title => ({ ...board, title })), { query: 'X96 Mini' })
+  assert.deepEqual(result.items.map(item => item.title), [titles[1]])
+  assert.equal(result.excluded[0].reason, 'Accessory only')
+})
+
 test('separates 4B boards from other models, accessories, defects and ambiguous RAM', () => {
   const titles = [
     'Raspberry Pi 4B 8GB + корпус', 'RPi 4 4 ГБ', 'Raspberry Pi 400 4GB', 'Raspberry Pi 5 8GB',

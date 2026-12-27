@@ -109,7 +109,7 @@ test('stdio advertises strict tools and returns the same validation envelope', a
   t.after(() => client.close());
   await client.connect(new StdioClientTransport({ command: process.execPath, args: ['src/mcp.mjs'] }));
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 17);
+  assert.equal(tools.length, 19);
   const search = tools.find(tool => tool.name === 'ibro_open_search');
   assert.equal(search.inputSchema.properties.limit.maximum, 40);
   const card = tools.find(tool => tool.name === 'ibro_open_card');
