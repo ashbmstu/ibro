@@ -127,3 +127,61 @@ test('honours a mixed-currency context even for a single listing', () => {
   const result = rank([board], { maxPrice: 1000, mixedCurrencies: true })
   assert.equal(result.items[0].budget, 'uncertain')
 })
+
+test('separates streaming devices from similarly named models and accepts explicit variants', () => {
+  const cases = [
+    ['X96 Mini', 'Plus', 'Pro'],
+    ['X96 Air', 'Pro'],
+    ['Tanix TX3 Mini', 'Plus'],
+    ['Xiaomi Mi TV Stick', '4K', 'HD 2nd Gen'],
+    ['Xiaomi Mi Box S', '2nd Gen', '3rd Gen', '2nd Generation', '2 поколения', '3-го поколения']
+  ]
+  for (const [base, ...editions] of cases) {
+    const items = [{ title: base }, ...editions.map(edition => ({ title: base + ' ' + edition }))]
+    if (base.endsWith('Mini')) items.push({ title: base + '+' }, { title: base + 'ature' }, { title: base + '+ Android' })
+    assert.deepEqual(rank(items, { query: base }).items.map(i => i.title), [base])
+    for (const edition of editions) {
+      const query = base + ' ' + edition
+      assert.ok(rank(items, { query }).items.some(i => i.title === query))
+    }
+    if (base.endsWith('Mini')) {
+      assert.deepEqual(rank(items, { query: base + '+' }).items.map(i => i.title),
+        [base + ' Plus', base + '+', base + '+ Android'])
+    }
+  }
+})
+
+test('uses the selected TV model and keeps unrelated 4K and remote queries intact', () => {
+  const items = [
+    { title: 'X96 Mini', variant: 'Mini Plus' },
+    { title: 'X96 Mini 4K + кабель' },
+    { title: 'X96 Mini', variant: 'X96 Mini Pro' },
+    { title: 'Xiaomi Mi TV Stick', variant: '4K' }
+  ]
+  assert.deepEqual(rank(items, { query: 'X96 Mini' }).items.map(i => i.title), ['X96 Mini 4K + кабель'])
+  assert.equal(rank(items, { query: 'Xiaomi Mi TV Stick' }).items.length, 0)
+  assert.equal(rank([{ title: 'Remote control for a camera' }], { query: 'remote control' }).items.length, 1)
+})
+
+test('distinguishes standalone TV remotes from devices supplied with a remote', () => {
+  const device = 'Xiaomi Mi TV Stick'
+  const titles = ['Пульт для ' + device, 'Replacement remote control for ' + device,
+    device + ' с пультом', device + ' with remote control']
+  const items = titles.map(title => ({ title }))
+  const result = rank(items, { query: device })
+  assert.deepEqual(result.items.map(i => i.title), titles.slice(2))
+  assert.deepEqual(result.excluded.map(i => i.kind), ['accessory', 'accessory'])
+  for (const query of ['пульт для ' + device, 'replacement remote for ' + device]) {
+    assert.deepEqual(rank(items, { query }).items.map(i => i.title), [titles[query.startsWith('пульт') ? 0 : 1]])
+  }
+  assert.equal(rank(items, { query: device, includeAccessories: true }).items.length, 4)
+})
+
+test('TV offers keep hyphenated names and reject sold or restock-only listings', () => {
+  const items = ['В наличии', 'Продано', 'Уведомить о поступлении'].map(availability => ({
+    title: 'X96-mini 2/16', availability
+  }))
+  const results = rank(items, { query: 'X96 Mini' })
+  assert.deepEqual(results.items.map(i => i.availability), ['В наличии'])
+  assert.deepEqual(results.excluded.map(i => i.reason), ['Out of stock', 'Out of stock'])
+})

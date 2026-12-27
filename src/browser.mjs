@@ -316,9 +316,8 @@ export async function createSession({ profileDir, outputDir, allowedHosts = [], 
       }
       const items = []
       for (const url of urls) {
-        const allowed = allowedURL(url)
-        if (!allowed) trace?.record('navigation_url', 'document', url)
-        const result = allowed ? await visit(url) : denied(url)
+        // All navigations share the session's explicit host policy and DNS checks.
+        const result = await visit(url)
         if (action === 'product' || result.error?.code === 'MANUAL_REQUIRED') return result
         items.push(result.ok ? result.data : { url, error: result.error })
       }

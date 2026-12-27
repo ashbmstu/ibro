@@ -66,6 +66,7 @@ test('structured item lists support relative URLs, aggregate offers and limits',
 })
 
 test('separate verification, empty searches, server errors and unrecognised results', () => {
+  assert.equal(extractSnapshot({ ...page, title: 'Проверка браузера' }, {}).error.code, 'MANUAL_REQUIRED')
   assert.equal(extractSnapshot({ ...page, challenge: true }, search).error.code, 'MANUAL_REQUIRED')
   assert.equal(extractSnapshot(page, { ...search, status: 403 }).error.code, 'MANUAL_REQUIRED')
   assert.match(extractSnapshot(page, { ...search, status: 403 }).error.message, /HTTP 403/)
@@ -82,6 +83,9 @@ test('price parsing preserves groups and decimals and ignores unrelated numbers'
   for (const [price, text, expected] of [
     ['$1,299.99', '', 1299.99], ['1.299,99 €', '', 1299.99],
     [null, '21 949 ₽', 21949], [null, '37 092 ₽', 37092],
+    ['-1 410 ₽', '-32%\n-1 410 ₽\n2 990 ₽\n4 400 ₽', 2990],
+    ['− 1 410 ₽', '', 199], ['– 1 410 руб. 2 990 руб.', '', 2990],
+    ['-$1,410.00', '$2,990.00', 2990],
     ['Model 307', '', 199], ['307', 'USB 3.0', 199], ['12%', '', 199]
   ]) {
     const result = extractSnapshot({ ...page, scripts, rows: [{ ...row, price, text }] }, search)
@@ -143,4 +147,12 @@ test('Edge reads seven marketplace fixtures without network access', async t => 
   assert.equal(ali.data.title, 'Laptop')
   assert.equal(ali.data.price, 26799)
   assert.equal(ali.data.currency, 'RUB')
+
+  await tab.goto('https://shop.example.org/demo')
+  await tab.setContent('<p>Basket 0 ₽</p><h1>Demo player</h1><div>1 590 руб./шт</div>')
+  assert.equal((await extract(tab, {})).data.price, 1590)
+  await tab.setContent('<h1>Demo player</h1><div>Ожидается</div><div>3 876 руб.</div>')
+  assert.equal((await extract(tab, {})).data.availability, 'Ожидается')
+  await tab.setContent('<h1>Demo player</h1><div>Related offers</div><div>300 ₽</div>')
+  assert.equal((await extract(tab, {})).data.price, null)
 })

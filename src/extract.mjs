@@ -71,7 +71,23 @@ function snapshot({ selectors, search, limit }) {
   } else {
     const headingNode = elements(document, 'h1')[0]
     const root = headingNode?.closest('[itemtype$="/Product"]') ?? document.body
-    rows.push(collect(root))
+    const row = collect(root)
+    // Generic shops often repeat the exact product heading in a compact purchase bar.
+    // Only trust an adjacent, standalone price. The rest of the page can contain unrelated offers.
+    if (!selectors.link && heading) {
+      const lines = body.split('\n').map(clean).filter(Boolean)
+      const index = lines.indexOf(heading)
+      if (index !== -1) {
+        const nearby = lines.slice(index + 1, index + 4)
+        const unavailable = nearby.find(line => /^(?:ожидается|нет в наличии|продано|уведомить о поступлении)$/i.test(line))
+        if (unavailable) row.availability = unavailable
+        const adjacent = nearby[0]
+        if (!row.price && !unavailable && /^\d[\d ]*(?:[.,]\d{1,2})? *(?:₽|руб\.?)(?:\/шт\.?)?$/i.test(adjacent)) {
+          row.price = adjacent
+        }
+      }
+    }
+    rows.push(row)
   }
   return { url: location.href, title: heading ?? clean(document.title), body, challenge, scripts, rows }
 }
@@ -113,6 +129,9 @@ function productUrl(value, base, market) {
 
 const unit = /₽|руб\.?|RUB|USD|\$|EUR|€|CNY|¥|BYN|KZT|₸/i
 const amount = /\d+(?:[,. ]\d+)*/
+// Remove the whole negative amount so a grouped discount cannot yield a positive suffix.
+const discount = new RegExp('(?:^|[\\s:(])[-−–—] *(?:' + unit.source + ' *' + amount.source +
+  '|' + amount.source + ' *(?:' + unit.source + '))', 'gi')
 const priced = new RegExp(
   '(?:(' + unit.source + ')\\s*(' + amount.source + ')|(?<![\\d.,-])(' + amount.source + ')\\s*(' + unit.source + '))', 'i'
 )
@@ -134,7 +153,7 @@ function parseAmount(value) {
 
 function money(row, offer) {
   for (const source of [row.price, row.priceContext, row.text]) {
-    const match = source?.replace(/[^\S\n\r]+/g, ' ').match(priced)
+    const match = source?.replace(/[^\S\n\r]+/g, ' ').replace(discount, '\n').match(priced)
     if (!match) continue
     const price = parseAmount(match[2] ?? match[3])
     if (price !== null && Number.isFinite(price)) return { price, currency: currency(match[1] ?? match[4]), source }
@@ -179,7 +198,7 @@ export function extractSnapshot(page, { search = false, limit = 10, status = 200
   const error = (code, message) => ({ ok: false, error: { code, message, url } })
   if (status === 429) return error('MANUAL_REQUIRED', 'HTTP 429. The site is limiting requests. Wait before trying again.')
   if ([401, 403].includes(status)) return error('MANUAL_REQUIRED', 'HTTP ' + status + '. Check the access restriction in Edge before using read.')
-  if (challenge || /captcha|подтвердите, что вы не робот|проверка безопасности|доступ ограничен|access denied|verify you are human|проверяем, что вы не робот/i.test(title + '\n' + body.slice(0, 800))) {
+  if (challenge || /captcha|подтвердите, что вы не робот|проверка безопасности|проверка браузера|доступ ограничен|access denied|verify you are human|проверяем, что вы не робот/i.test(title + '\n' + body.slice(0, 800))) {
     return error('MANUAL_REQUIRED', 'The page shows a verification or access restriction. Check Edge, then use read.')
   }
   if (status >= 400) return error('HTTP_ERROR', 'The site returned HTTP ' + status)

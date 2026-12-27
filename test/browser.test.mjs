@@ -116,6 +116,15 @@ async function exerciseSession(t, enabled) {
     await context.routeHandler({ request: () => asset, abort() {} })
   }
   assert.equal((await session.run('read')).data.url, 'https://example.org/next')
+  if (!enabled) {
+    const product = 'https://example.org/product'
+    assert.equal((await session.run('product', { url: product })).data.url, product)
+    const comparison = await session.run('compare', {
+      urls: [product, 'https://example.org.invalid/product', 'https://cdn.example.org/product']
+    })
+    assert.equal(comparison.data.items[0].url, product)
+    for (const row of comparison.data.items.slice(1)) assert.equal(row.error.code, 'BLOCKED_URL')
+  }
   await cdp.listeners('Fetch.requestPaused')[0]({
     requestId: '1', frameId: 'main', request: { url }, responseStatusCode: 302,
     responseHeaders: [{ name: 'Location', value: 'https://user:secret@outside.example/private' }]

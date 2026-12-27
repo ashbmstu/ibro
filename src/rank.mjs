@@ -9,6 +9,31 @@ const defect = /(?:^|\W)(?:faulty|broken|damaged|defective|dead|as is|for parts|
 const bundle = /\b(?:bundle|starter kit|kit|set|with|includes?|plus)\b|комплект|набор|вместе с|в подарок|\+/
 const capacity = /(?<![\d.])(\d{1,3})\s*(?:gb|гб|гиг(?:абайт[а-я]*)?|g\b|г\s*б)(?![a-zа-я])/g
 const piModel = /^(?:(?:model\s*)?4(?:\s*(?:model\s*)?[abаб](?![a-zа-я]))?(?!\d)|compute module|cm\d*|zero|pico|400|500|[1235](?:\s*model)?\s*[ab]?)(?!\d)/
+const tvModel = /\b(?:x96 mini|x96 air|tx3 mini|mi tv stick|mi box s)\b/
+const remote = /\bremote(?: control)?\b|пульт[а-я]*/
+const includedRemote = /(?:\b(?:with|includes?|and)|\+) (?:a |the )?(?:voice |bluetooth )?remote\b|(?:с|и|в комплекте) пульт|пульт(?: управления)? в комплекте/
+
+function tvModelOf(text) {
+  text = text.replace(/\b(x96|tx3)[- ]?(mini|air)\b/g, '$1 $2')
+  const match = text.match(tvModel)
+  if (!match) return null
+  const name = match[0]
+  const suffix = text.slice(match.index + name.length).replace(/^ (?:mini|air|stick|box s)\b/, '')
+  const tail = suffix.replace(/^[\s(,–-]+/, '')
+  let edition = ''
+  if (name.endsWith('mini') && (suffix.startsWith('+') || /^(?:plus\b|\+$)/.test(tail))) edition = 'plus'
+  if (name.startsWith('x96') && /^pro\b/.test(tail)) edition = 'pro'
+  if (name === 'mi tv stick' && /^4k\b/.test(tail)) edition = '4k'
+  if (name === 'mi box s' || name === 'mi tv stick') {
+    const generation = tail.replace(/^hd /, '').match(/^(?:4k )?(?:([23])(?:nd|rd)? ?gen(?:eration)?\b|gen ?([23])\b|([23])(?:-?(?:е|го))? поколени[ея])/)
+    edition = generation?.[1] ?? generation?.[2] ?? generation?.[3] ?? edition
+  }
+  return { name, edition }
+}
+
+function remoteOnly(text) {
+  return remote.test(text) && !includedRemote.test(text)
+}
 
 function modelOf(text) {
   if (!pi.test(text)) return null
@@ -79,14 +104,18 @@ function identity(item) {
     normal(item.variant), item.selectionKey, item.itemCondition, item.kind, item.currency, item.priceCondition, item.location, item.title])
 }
 
-function evaluate(source, criteria, query, requestedModel, requestedSizes, requestedTerms) {
+function evaluate(source, criteria, query, requestedModel, requestedSizes, requestedTerms, requestedTv) {
   const reasons = []
   const warnings = []
   const title = normal(source.title)
   const variant = normal(source.variant)
   const text = [title, variant].filter(Boolean).join(' ')
   const model = modelOf(variant) ?? modelOf(title)
-  const kind = !model && accessory.test(query) ? 'product' : kindOf(text, variant, model)
+  const tv = tvModelOf(variant) ?? tvModelOf(text)
+  const remoteListing = tv && remoteOnly(text)
+  const requestedRemote = tv && remoteOnly(query)
+  let kind = !model && accessory.test(query) ? 'product' : kindOf(text, variant, model)
+  if (remoteListing) kind = 'accessory'
   const itemCondition = conditionOf(normal(source.condition)) ?? conditionOf(title)
   const specs = Object.entries(source.specifications ?? {}).filter(([key]) => /^(?:ram|озу|оперативн|объем оперативн)/i.test(normal(key)))
   const sizes = memory(variant)
@@ -117,24 +146,29 @@ function evaluate(source, criteria, query, requestedModel, requestedSizes, reque
   if (requestedModel && (!model || (requestedModel !== 'Raspberry Pi' && requestedModel !== model))) {
     return exclude('Different or unconfirmed model')
   }
+  if (requestedTv && (requestedTv.name !== tv?.name || requestedTv.edition !== tv.edition)) {
+    return exclude('Different or unconfirmed model')
+  }
+  if (requestedRemote && !remoteListing) return exclude('Does not match the query')
   if (requestedSizes.size && !requestedSizes.has(ramGb)) return exclude('Different or unconfirmed RAM')
-  if (requestedTerms.length) {
+  if (requestedModel && requestedTerms.length) {
     const terms = piTerms(text)
     if (!requestedTerms.every(word => terms.includes(word))) return exclude('Does not match the query')
   }
-  if (!requestedModel && query) {
-    const words = query.match(/[\p{L}\d]+/gu) ?? []
-    if (!words.every(word => text.includes(word))) return exclude('Does not match the query')
+  if (!requestedModel && !requestedTerms.every(word => text.includes(word))) {
+    return exclude('Does not match the query')
   }
   if (model) reasons.push(model)
-  if (kind === 'accessory' && !criteria.includeAccessories && !accessory.test(query)) return exclude('Accessory only')
+  if (kind === 'accessory' && !criteria.includeAccessories && !accessory.test(query) && !requestedRemote) {
+    return exclude('Accessory only')
+  }
   if (kind === 'bundle') reasons.push('Bundle')
   if (kind === 'accessory') warnings.push('Accessory only')
   if (defect.test(normal(text + ' ' + (source.condition ?? '')))) {
     if (!criteria.includeDefective) return exclude('Possible defect or untested item')
     warnings.push('Possible defect or untested item')
   }
-  if (/outofstock|soldout|sold out|нет в наличии|нет на складе|распродано/.test(normal(source.availability))) return exclude('Out of stock')
+  if (/outofstock|soldout|sold out|нет в наличии|нет на складе|распродано|^(?:продано|ожидается)$|уведомить о поступлении/.test(normal(source.availability))) return exclude('Out of stock')
   if (criteria.condition && (conditionOf(normal(criteria.condition)) ?? normal(criteria.condition)) !== itemCondition) {
     return exclude('Different or unconfirmed condition')
   }
@@ -184,14 +218,16 @@ function evaluate(source, criteria, query, requestedModel, requestedSizes, reque
 export function rank(items, criteria = {}) {
   const query = normal(criteria.query)
   const requestedModel = modelOf(query)
+  const requestedTv = tvModelOf(query)
   const requestedSizes = requestedModel ? memory(query) : new Set()
-  const requestedTerms = requestedModel ? piTerms(query) : []
+  const terms = requestedTv?.edition === 'plus' ? query.replace(/\bmini plus\b/, 'mini') : query
+  const requestedTerms = requestedModel ? piTerms(query) : terms.match(/[\p{L}\d]+/gu) ?? []
   const currencies = new Set(items.map(item => currency(item.currency)).filter(Boolean))
   const options = { ...criteria, mixedCurrencies: criteria.mixedCurrencies || currencies.size > 1 }
   const excluded = []
   const matches = []
   for (const source of items) {
-    const item = evaluate(source, options, query, requestedModel, requestedSizes, requestedTerms)
+    const item = evaluate(source, options, query, requestedModel, requestedSizes, requestedTerms, requestedTv)
     if (item.reason) excluded.push(item)
     else matches.push(item)
   }
