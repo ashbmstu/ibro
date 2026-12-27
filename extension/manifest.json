@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "ibro",
+  "version": "1.0.0",
+  "description": "Preview and save the selected page for ibro.",
+  "permissions": ["activeTab", "scripting"],
+  "action": {
+    "default_title": "Share with ibro",
+    "default_popup": "popup.html"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'"
+  }
+}

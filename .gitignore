@@ -1,0 +1,20 @@
+node_modules/
+profiles/
+downloads/
+artifacts/
+.local/
+.env*
+*.log
+*.zip
+*.png
+*.har
+# Private project notes and local shopping data
+/log.md
+/RESEARCH.md
+/TASKS.md
+library/
+reports/
+*.sqlite*
+ibro-share-*.json
+*.bundle
+!docs/shortlist.png

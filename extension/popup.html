@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <title>Share with ibro</title>
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.mjs"></script>
+</head>
+<body>
+  <header><strong>ibro</strong><span id="site"></span></header>
+  <main hidden>
+    <h1 id="title"></h1>
+    <p id="url"></p>
+    <label hidden><input type="checkbox" id="include"> Include visible page text</label>
+    <section aria-label="Page preview"></section>
+  </main>
+  <p role="status">Reading this page…</p>
+  <button id="share" disabled>Share selected page</button>
+  <button id="png" disabled>Save visible tab as PNG</button>
+  <small>A screenshot may include private details.</small>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "name": "ibro",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "ibro": "./src/cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test",
+    "mcp": "node src/mcp.mjs",
+    "demo": "node scripts/demo.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "playwright-core": "1.66.1",
+    "zod": "4.6.7"
+  },
+  "description": "Compare marketplace offers locally on Windows with Edge, PowerShell and MCP.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ashbmstu/ibro.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ashbmstu/ibro/issues"
+  },
+  "homepage": "https://github.com/ashbmstu/ibro#readme"
+}
