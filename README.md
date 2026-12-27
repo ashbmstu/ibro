@@ -6,6 +6,21 @@
 
 ## Quick start
 
+### Windows x64 portable
+
+[Download ibro 0.3.0 for Windows x64](https://github.com/ashbmstu/ibro/releases/download/v0.3.0/ibro-0.3.0-win-x64.zip) · [SHA-256 checksum](https://github.com/ashbmstu/ibro/releases/download/v0.3.0/ibro-0.3.0-win-x64.zip.sha256)
+
+Extract the entire ZIP into a folder you own. Open PowerShell there and run
+
+```powershell
+.\demo.cmd
+.\ibro.cmd --help
+```
+
+The ZIP includes Node.js and the required packages. The demo prints the path to an HTML comparison. Browser actions require Microsoft Edge. For agent setup, see [portable MCP configuration](docs/guide.md#connect-an-mcp-client).
+
+### From source
+
 Use Windows with [Node.js 24 or later](https://nodejs.org/en/download) and [Git](https://git-scm.com/downloads/win). Run these commands in PowerShell. If you already have a checkout, start in that folder and skip the first two commands.
 
 ```powershell

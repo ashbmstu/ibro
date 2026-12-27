@@ -18,3 +18,4 @@ reports/
 ibro-share-*.json
 *.bundle
 !docs/shortlist.png
+/dist/

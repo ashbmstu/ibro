@@ -72,7 +72,22 @@ Omit the collection to inspect the snapshot. An MCP client can also read a share
 
 ## Connect an MCP client
 
-Set the script path to your checkout's absolute path and choose the same profile as your CLI captures. Configure the server to use stdio.
+Configure the server to use stdio and the same profile as your CLI captures. Replace the sample paths with absolute paths on your computer.
+
+For the **Windows x64 ZIP**, use the included runtime. For example, if the archive was extracted into `C:\Tools\ibro`, use
+
+```json
+{
+  "mcpServers": {
+    "ibro": {
+      "command": "C:/Tools/ibro/node.exe",
+      "args": ["C:/Tools/ibro/src/mcp.mjs", "--profile", "shopping"]
+    }
+  }
+}
+```
+
+For a **source checkout** with Node.js on PATH, use
 
 ```json
 {
